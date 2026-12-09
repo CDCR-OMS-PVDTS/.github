@@ -99,7 +99,7 @@ verify installation settings.
 ### Remaining callers and API hotspots
 
 Merging this repository alone does **not** update PVDTS's pinned
-`RunWorkflow.v.1.2.0` or `SetGitTag.v.1.0` references. Do not move existing tags.
+`RunWorkflow.v.1.2.0` or `SetGitTag.v.1.1` references. Do not move existing tags.
 PVDTS Build All, release-candidate, release and hotfix need new action references
 and per-job credentials; their repository-discovery and inline API scripts must
 also stop using the shared PAT. Repository discovery currently uses
@@ -107,9 +107,14 @@ also stop using the shared PAT. Repository discovery currently uses
 or maintain the enrolled repository list in configuration.
 
 PVDTS PR #38 removes REST calls for its Oracle tagging path via authenticated
-Git. The legacy shared `Set-Git-Tag` still makes up to five API requests and
-treats lookup errors as absent refs, so avoid that action in the rollout and
-adopt PR #38's Git approach. Deployment actions use `gh api` with generic retries,
+Git. `Set-Git-Tag` takes the same approach for its lookups (2026-12-08): it
+resolves the ref and checks for an existing tag with `git ls-remote`, which does
+not count against the REST quota, so a build's tag costs one API call (the
+write), or none when the tag is already right. Lookup errors are no longer
+treated as absent refs: a git or API error fails the step with the error shown.
+A rate-limited write waits for the reset (input `rate_limit_wait_minutes`,
+default 10) instead of failing at once. Before this it made up to five API
+requests per tag. Deployment actions use `gh api` with generic retries,
 not polling: `Get-Deployment` fetches one list plus statuses for every returned
 deployment (up to 31 requests per invocation). Prefer ID/ref/environment-scoped
 lookups; the existing full `Deployments` output requires that fan-out.
@@ -132,8 +137,10 @@ References: [REST rate limits](https://docs.github.com/en/rest/using-the-rest-ap
 [installation token action](https://github.com/actions/create-github-app-token),
 [workflow dispatch permissions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
 
-Run the credential-free regression tests with:
+Run the credential-free regression tests with (CI runs both,
+`.github/workflows/test-actions.yml`):
 
 ```sh
 node --test .github/actions/Run-Workflow/run-workflow.test.cjs
+bash .github/actions/Set-Git-Tag/set-git-tag.test.sh
 ```
