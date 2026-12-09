@@ -68,6 +68,9 @@ runs:
     - uses: actions/setup-node@v7
       with:
         node-version: '26'
+        # Newest 26.x, not whatever the runner has cached (a cached 26.13.1 is below
+        # the fleet's security floor).
+        check-latest: true
     - name: Validate inputs
       id: validate
       shell: bash

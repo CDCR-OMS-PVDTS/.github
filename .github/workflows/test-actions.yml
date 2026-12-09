@@ -35,6 +35,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
+          # Newest 26.x, not whatever the runner has cached (a cached 26.13.1 is below
+          # the fleet's security floor).
+          check-latest: true
       - run: node --test .github/actions/Run-Workflow/run-workflow.test.cjs
       - name: Set-Git-Tag tests
         run: bash .github/actions/Set-Git-Tag/set-git-tag.test.sh
