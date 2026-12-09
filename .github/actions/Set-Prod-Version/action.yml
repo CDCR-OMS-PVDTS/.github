@@ -13,6 +13,11 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # gh is installed on the static runners only; this installs it on the
+    # dynamic ones (see ../Setup-Gh/ensure-gh.sh). No-op when gh is present.
+    - name: Ensure gh
+      shell: bash
+      run: bash "${{ github.action_path }}/../Setup-Gh/ensure-gh.sh"
     - name: Add Deployment
       uses: nick-fields/retry@v4
       with:
