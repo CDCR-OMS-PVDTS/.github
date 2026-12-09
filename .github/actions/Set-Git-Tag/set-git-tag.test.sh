@@ -78,6 +78,11 @@ run "git failure (token/network) fails the step" 1 "git ls-remote o/r .* failed"
 run "missing token fails before any call"        1 "needs a token in GH_TOKEN" 0 REF=main TAG=new GH_TOKEN=
 run "quota used up: waits for reset, retries"    0 "waiting [0-9]+s for the hourly reset.* @@ WRITE --method POST" 2 REF=$MAIN TAG=new FAKE_LIMIT=1 FAKE_RESET_IN=1
 run "quota reset too far away: fails, no wait"   1 "used up until .* UTC; not waiting longer than 600s" 1 REF=$MAIN TAG=new FAKE_LIMIT=9 FAKE_RESET_IN=3000
+# A ref with a "$" in it is used literally, never shell-expanded (Copilot review on #15): with
+# branches "release-$BUILD_NUMBER" and "release-123" both present and BUILD_NUMBER=123, the
+# tag must land on the literal branch's commit.
+LIT_REFS="$(printf '%s\trefs/heads/release-$BUILD_NUMBER\n%s\trefs/heads/release-123\n' "$OLD" "$MAIN")"
+run "a \$ in the ref is not expanded"             0 "is a branch, at commit $OLD @@ WRITE --method POST sha=$OLD" 1 'REF=release-$BUILD_NUMBER' TAG=new BUILD_NUMBER=123 FAKE_REFS="$LIT_REFS"
 run "secondary limit past the wait budget fails" 1 "secondary rate limit .* Re-run this job in a few minutes" 1 REF=$MAIN TAG=new FAKE_LIMIT=9 FAKE_REMAINING=42 RATE_LIMIT_WAIT_MINUTES=0
 run "other write error is shown in full"         1 "gh api /repos/o/r/git/refs failed: gh: Bad credentials \(HTTP 401\)" 1 REF=$MAIN TAG=new FAKE_WRITE_ERR="Bad credentials (HTTP 401)"
 
