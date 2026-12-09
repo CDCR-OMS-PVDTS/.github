@@ -10,6 +10,10 @@ inputs:
   tag:
     description: 'The tag to create'
     required: true
+  rate_limit_wait_minutes:
+    description: 'If the token is out of GitHub API quota, how long to wait for it to reset before failing.'
+    required: false
+    default: '10'
 runs:
   using: "composite"
   steps:
@@ -18,82 +22,12 @@ runs:
     - name: Ensure gh
       shell: bash
       run: bash "${{ github.action_path }}/../Setup-Gh/ensure-gh.sh"
+    # Lookups use git (no REST quota); the write is the only API call. See set-git-tag.sh.
     - name: Set Tag
       shell: bash
-      run: |
-        repo="${{ inputs.repo }}"
-        ref="${{ inputs.ref }}"
-        tag="${{ inputs.tag }}"
-        url_ref=$(jq -rn --arg v "$ref" '$v|@uri')
-        url_tag=$(jq -rn --arg v "$tag" '$v|@uri')
-
-        # Print the sha GitHub returns for an API path, or nothing when the ref
-        # does not exist: a 404, or the 422 "No commit found" that the commits
-        # endpoint gives for an unknown name. Expected answers, not failures.
-        # Any other error (bad token, rate limit, network) is printed in full and
-        # fails the step. `git/ref/` (singular) is an exact match; the plural
-        # `git/refs/` returns a list of prefix matches when there is no exact one.
-        lookup_sha() {
-          local out err rc=0
-          err=$(mktemp)
-          out=$(gh api "$1" --jq "$2" 2>"$err") || rc=$?
-          if [[ $rc -ne 0 ]]; then
-            if grep -qE 'HTTP 404|No commit found' "$err"; then
-              out=""
-            else
-              echo "::error::gh api $1 failed: $(cat "$err")" >&2
-              rm -f "$err"
-              return 1
-            fi
-          fi
-          rm -f "$err"
-          printf '%s' "$out"
-        }
-
-        #*************************
-        # Find the commit the ref points at: try it as a tag, a branch, a commit sha
-        #*************************
-        echo "Ref: $ref"
-        sha=$(lookup_sha "repos/$repo/git/ref/tags/$url_ref" '.object.sha') || exit 1
-        if [[ -n "$sha" ]]; then
-          echo "  is a tag, at commit $sha"
-        else
-          sha=$(lookup_sha "repos/$repo/git/ref/heads/$url_ref" '.object.sha') || exit 1
-          if [[ -n "$sha" ]]; then
-            echo "  is a branch, at commit $sha"
-          else
-            sha=$(lookup_sha "repos/$repo/commits/$url_ref" '.sha') || exit 1
-            if [[ -n "$sha" ]]; then
-              echo "  is a commit: $sha"
-            else
-              echo "::error::Ref '$ref' is not a tag, branch or commit in $repo"
-              exit 1
-            fi
-          fi
-        fi
-
-        #*************************
-        # Add the tag, or move it if it already exists at a different commit
-        #*************************
-        tag_sha=$(lookup_sha "repos/$repo/git/ref/tags/$url_tag" '.object.sha') || exit 1
-        if [[ -z "$tag_sha" ]]; then
-          echo "Tag $tag does not exist yet; creating it at $sha"
-          gh api \
-            --method POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "/repos/$repo/git/refs" \
-            -f "ref=refs/tags/$tag" -f "sha=$sha" \
-            --jq '"Created \(.ref) at \(.object.sha)"'
-        elif [[ "$tag_sha" != "$sha" ]]; then
-          echo "Tag $tag already exists at $tag_sha; moving it to $sha"
-          gh api \
-            --method PATCH \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "/repos/$repo/git/refs/tags/$url_tag" \
-            -f "sha=$sha" -F "force=true" \
-            --jq '"Moved \(.ref) to \(.object.sha)"'
-        else
-          echo "Tag $tag already exists at $sha; nothing to do"
-        fi
+      env:
+        REPO: ${{ inputs.repo }}
+        REF: ${{ inputs.ref }}
+        TAG: ${{ inputs.tag }}
+        RATE_LIMIT_WAIT_MINUTES: ${{ inputs.rate_limit_wait_minutes }}
+      run: bash "${{ github.action_path }}/set-git-tag.sh"
