@@ -54,6 +54,17 @@ test('explicit input token is used; goal=start dispatches exactly once without p
   assert.equal(h.sleeps.length, 0);
 });
 
+test('a ref wrapped in quotes is unwrapped, as the shell-based version did (PVDTS-oracle)', async () => {
+  const h = harness([{ status: 204 }]);
+  const config = configFromEnv({ ...env, INPUT_REF: '"release-1"', INPUT_FIELD1: 'environment="stage"' });
+  assert.equal(config.ref, 'release-1');
+  await runWorkflow(config, h);
+  assert.deepEqual(JSON.parse(h.calls[0].body), { ref: 'release-1', inputs: { environment: 'stage' } });
+  // Only one surrounding pair goes; a quote inside a value is kept.
+  assert.equal(configFromEnv({ ...env, INPUT_REF: 'a"b' }).ref, 'a"b');
+  assert.equal(configFromEnv({ ...env, INPUT_REF: '""x""' }).ref, '"x"');
+});
+
 test('primary exhaustion waits past reset before retrying a rejected dispatch', async () => {
   const reset = Math.floor(start / 1000) + 120;
   const h = harness([

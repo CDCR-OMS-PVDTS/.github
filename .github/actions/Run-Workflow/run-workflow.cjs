@@ -1,10 +1,17 @@
 const fs = require('node:fs');
 
+// Older callers pass values wrapped in double quotes, which the previous shell-based
+// implementation stripped by accident (e.g. PVDTS-oracle's Database-ReMigrate passes
+// `jq '.ref'` output, "release-1"). Unwrap one surrounding pair so those keep working.
+function unquote(value) {
+  return value && value.length >= 2 && value.startsWith('"') && value.endsWith('"') ? value.slice(1, -1) : value;
+}
+
 function configFromEnv(env) {
   const config = {
     repo: env.INPUT_REPO,
     workflow: env.INPUT_WORKFLOW,
-    ref: env.INPUT_REF,
+    ref: unquote(env.INPUT_REF),
     goal: env.INPUT_GOAL || 'start',
     token: env.INPUT_ACCESS_TOKEN,
     nameFilter: env.INPUT_WAIT_NAME_FILTER || '',
@@ -30,9 +37,7 @@ function configFromEnv(env) {
     if (separator < 1) throw new Error(`field${i} must be name=value`);
     const name = field.slice(0, separator);
     if (Object.hasOwn(config.inputs, name)) throw new Error(`Duplicate workflow input: ${name}`);
-    // Older callers wrap values in quotes for the previous shell-based implementation.
-    let value = field.slice(separator + 1);
-    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+    const value = unquote(field.slice(separator + 1));
     Object.defineProperty(config.inputs, name, { value, enumerable: true });
   }
   return config;
