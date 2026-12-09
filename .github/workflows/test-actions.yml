@@ -14,25 +14,17 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    # Dynamic build pool, the group ALONE (no `labels:`). Both suites are offline:
-    # no token, no network. They run in the platform's Node build image
-    # (`docker run`, not a job `container:`, which cannot start on this pool).
-    runs-on:
-      group: ${{ vars.CICD_BUILD_RUNNER_GROUP }}
-    env:
-      IMAGE: harbor.mt-ss.cdcr.ca.gov/base-images/gateway-node-build:latest
+  run-workflow:
+    # GitHub-hosted, deliberately: this repository is PUBLIC, and the CDCR
+    # self-hosted runner groups refuse public repositories (a fork's pull request
+    # would otherwise run on our runners). Hosted runners are free for public
+    # repos. Both suites are offline: no token, no network.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Pull the test image
-        run: docker pull -q "$IMAGE"
-      - name: Run-Workflow tests (node:test)
-        run: >-
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
-          -v "$PWD:/w:ro" -w /w --entrypoint node "$IMAGE"
-          --test .github/actions/Run-Workflow/run-workflow.test.cjs
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --test .github/actions/Run-Workflow/run-workflow.test.cjs
       - name: Set-Git-Tag tests
-        run: >-
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
-          -v "$PWD:/w:ro" -w /w --entrypoint bash "$IMAGE"
-          .github/actions/Set-Git-Tag/set-git-tag.test.sh
+        run: bash .github/actions/Set-Git-Tag/set-git-tag.test.sh
