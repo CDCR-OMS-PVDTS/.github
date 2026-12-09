@@ -65,9 +65,9 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version: '26'
     - name: Validate inputs
       id: validate
       shell: bash
