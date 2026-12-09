@@ -1,0 +1,15 @@
+name: 'Setup gh'
+description: 'Makes the GitHub CLI (gh) available: uses the installed one, or downloads a pinned, checksum-verified release.'
+inputs:
+  version:
+    description: 'gh release to download when gh is not installed (no leading v).'
+    required: false
+    default: '2.106.1'
+runs:
+  using: 'composite'
+  steps:
+    - name: Ensure gh
+      shell: bash
+      env:
+        GH_CLI_VERSION: ${{ inputs.version }}
+      run: bash "${{ github.action_path }}/ensure-gh.sh"
