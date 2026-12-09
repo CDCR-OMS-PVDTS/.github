@@ -4,12 +4,22 @@ on:
     paths:
       - '.github/actions/Run-Workflow/**'
       - '.github/actions/Set-Git-Tag/**'
+      - '.github/actions/Create-Deployment/**'
+      - '.github/actions/Get-Deployment/**'
+      - '.github/actions/Set-Deployment-Status/**'
+      - '.github/actions/Set-Prod-Version/**'
+      - '.github/actions/deployment-actions.test.sh'
       - '.github/workflows/test-actions.yml'
   push:
     branches: [main]
     paths:
       - '.github/actions/Run-Workflow/**'
       - '.github/actions/Set-Git-Tag/**'
+      - '.github/actions/Create-Deployment/**'
+      - '.github/actions/Get-Deployment/**'
+      - '.github/actions/Set-Deployment-Status/**'
+      - '.github/actions/Set-Prod-Version/**'
+      - '.github/actions/deployment-actions.test.sh'
       - '.github/workflows/test-actions.yml'
 permissions:
   contents: read
@@ -18,7 +28,7 @@ jobs:
     # GitHub-hosted, deliberately: this repository is PUBLIC, and the CDCR
     # self-hosted runner groups refuse public repositories (a fork's pull request
     # would otherwise run on our runners). Hosted runners are free for public
-    # repos. Both suites are offline: no token, no network.
+    # repos. All three suites are offline: no token, no network.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -28,3 +38,5 @@ jobs:
       - run: node --test .github/actions/Run-Workflow/run-workflow.test.cjs
       - name: Set-Git-Tag tests
         run: bash .github/actions/Set-Git-Tag/set-git-tag.test.sh
+      - name: Deployment actions tests
+        run: bash .github/actions/deployment-actions.test.sh

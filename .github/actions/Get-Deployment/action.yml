@@ -44,21 +44,30 @@ runs:
     - name: Get Deployment
       id: get-deployment
       uses: nick-fields/retry@v4
+      # Inputs reach the shell as environment variables, never pasted into its source,
+      # so a "$", quote or backtick in a value is passed through as written.
+      env:
+        IN_REPO: ${{ inputs.repo }}
+        IN_ID: ${{ inputs.id }}
+        IN_REF: ${{ inputs.ref }}
+        IN_ENVIRONMENT: ${{ inputs.environment }}
+        IN_STATUS: ${{ inputs.status }}
       with:
         timeout_minutes: 10
         max_attempts: 3
         shell: bash
         command: |
-            url="repos/${{ inputs.repo }}/deployments"
-            if [ -n "${{ inputs.id }}" ]; then
-                url="$url/${{ inputs.id }}"
+            url="repos/$IN_REPO/deployments"
+            if [ -n "$IN_ID" ]; then
+                url="$url/$IN_ID"
             else
               queryArray=()
-              if [ -n "${{ inputs.ref }}" ]; then
-                  queryArray+=("ref=${{ inputs.ref }}")
+              # Query values are URL-encoded, so a "&", "#" or space in them stays part of the value.
+              if [ -n "$IN_REF" ]; then
+                  queryArray+=("ref=$(jq -rn --arg v "$IN_REF" '$v|@uri')")
               fi
-              if [ -n "${{ inputs.environment }}" ]; then
-                  queryArray+=("environment=${{ inputs.environment }}")
+              if [ -n "$IN_ENVIRONMENT" ]; then
+                  queryArray+=("environment=$(jq -rn --arg v "$IN_ENVIRONMENT" '$v|@uri')")
               fi
               queryString=$(IFS="&"; echo "${queryArray[*]}")
                 url="$url?${queryString}"
@@ -82,12 +91,12 @@ runs:
                 state=$(jq -r '.[0].state' <<< "$statuses")
 
                 # Add the statuses and state to the deployment object
-                echo "$obj" | jq ".statuses = $statuses | .state = \"$state\""
+                echo "$obj" | jq --argjson statuses "$statuses" --arg state "$state" '.statuses = $statuses | .state = $state'
             done | jq -sc '.')  # -s collects modified objects back into an array in deployments_with_statuses
 
             # Filter deployments by status if specified and not searching by ID
-            if [[ -n "${{ inputs.status }}" && -z "${{ inputs.id }}" ]]; then
-                deployments=$(echo "$deployments_with_statuses" | jq -c "[.[] | select(.state == \"${{ inputs.status }}\")]")
+            if [[ -n "$IN_STATUS" && -z "$IN_ID" ]]; then
+                deployments=$(echo "$deployments_with_statuses" | jq -c --arg status "$IN_STATUS" '[.[] | select(.state == $status)]')
             else
                 deployments="$deployments_with_statuses"
             fi

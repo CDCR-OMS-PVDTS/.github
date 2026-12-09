@@ -137,10 +137,16 @@ References: [REST rate limits](https://docs.github.com/en/rest/using-the-rest-ap
 [installation token action](https://github.com/actions/create-github-app-token),
 [workflow dispatch permissions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
 
-Run the credential-free regression tests with (CI runs both,
+Run the credential-free regression tests with (CI runs all three,
 `.github/workflows/test-actions.yml`):
 
 ```sh
 node --test .github/actions/Run-Workflow/run-workflow.test.cjs
 bash .github/actions/Set-Git-Tag/set-git-tag.test.sh
+bash .github/actions/deployment-actions.test.sh
 ```
+
+The actions pass every input to their shell through the step's `env:` and never paste
+`${{ inputs.* }}` into shell source, so a value holding `$`, a quote or a backtick reaches
+the GitHub API exactly as written. `deployment-actions.test.sh` fails if an action's
+command interpolates an input again.

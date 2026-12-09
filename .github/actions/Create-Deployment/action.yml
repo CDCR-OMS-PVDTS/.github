@@ -68,6 +68,19 @@ runs:
     - name: Add Deployment
       id: add-deployment
       uses: nick-fields/retry@v4
+      # Inputs reach the shell as environment variables, never pasted into its source,
+      # so a "$", quote or backtick in a value is passed through as written.
+      env:
+        IN_REPO: ${{ inputs.repo }}
+        IN_REF: ${{ inputs.ref }}
+        IN_TASK: ${{ inputs.task }}
+        IN_ENVIRONMENT: ${{ inputs.environment }}
+        IN_DESCRIPTION: ${{ inputs.description }}
+        IN_WORKFLOW: ${{ inputs.workflow }}
+        IN_WORKFLOW_REF: ${{ github.ref }}
+        IN_WORKFLOW_DETAILS: ${{ inputs.workflow_details }}
+        IN_WORKFLOW_URL: ${{ inputs.workflow_url }}
+        IN_INITIAL_STATE: ${{ inputs.initial_state }}
       with:
         timeout_minutes: 10
         max_attempts: 3
@@ -76,26 +89,26 @@ runs:
             jq --version
 
             payload=$(jq -n \
-              --arg workflow "${{ inputs.workflow }}" \
-              --arg workflow_ref "${{ github.ref }}" \
-              --arg workflow_details "${{ inputs.workflow_details }}" \
-              --arg workflow_url "${{ inputs.workflow_url }}" \
-              --arg initial_state "${{ inputs.initial_state }}" \
+              --arg workflow "$IN_WORKFLOW" \
+              --arg workflow_ref "$IN_WORKFLOW_REF" \
+              --arg workflow_details "$IN_WORKFLOW_DETAILS" \
+              --arg workflow_url "$IN_WORKFLOW_URL" \
+              --arg initial_state "$IN_INITIAL_STATE" \
               '{workflow: $workflow, workflow_ref: $workflow_ref, workflow_details: $workflow_details, workflow_url: $workflow_url, initial_state: $initial_state}')
 
-            if [[ "${{ inputs.environment }}" == "production" || "${{ inputs.environment }}" == "prod" ]]; then
+            if [[ "$IN_ENVIRONMENT" == "production" || "$IN_ENVIRONMENT" == "prod" ]]; then
               production_env=true
             else
               production_env=false
             fi
 
-            deployment=$(gh api "repos/${{ inputs.repo }}/deployments" \
+            deployment=$(gh api "repos/$IN_REPO/deployments" \
             -H "Accept: application/vnd.github+json" \
-            -f "ref=${{ inputs.ref }}" \
+            -f "ref=$IN_REF" \
             -f "payload=$payload" \
-            -f "environment=${{ inputs.environment }}" \
-            -f "description=${{ inputs.description }}" \
-            -f "task=${{ inputs.task }}" \
+            -f "environment=$IN_ENVIRONMENT" \
+            -f "description=$IN_DESCRIPTION" \
+            -f "task=$IN_TASK" \
             -F "auto_merge=false" \
             -f "required_contexts[]" \
             -F "production_environment=$production_env" \
