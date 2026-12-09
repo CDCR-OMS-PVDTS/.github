@@ -31,11 +31,19 @@ name="gh_${GH_CLI_VERSION}_linux_${arch}"
 dest="${RUNNER_TEMP:?RUNNER_TEMP is not set}/gh-cli"
 base="https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}"
 
+# Through the proxy (Zscaler): fail a stalled connection instead of hanging
+# until the job's own timeout, and retry resets, truncated transfers and
+# block pages too (plain --retry covers only timeouts and HTTP 408/429/5xx).
+# A normal download takes ~4 s.
+CURL_OPTS=(-fsSL --connect-timeout 15 --max-time 120 --retry 3 --retry-delay 5)
+# --retry-all-errors needs curl 7.71+; an older curl would reject the whole command.
+if curl --help all 2>/dev/null | grep -q -- "--retry-all-errors"; then CURL_OPTS+=(--retry-all-errors); fi
+
 if [ ! -x "${dest}/${name}/bin/gh" ]; then
   mkdir -p "$dest"
   echo "gh not found; downloading ${name}.tar.gz"
-  curl -fsSL --retry 3 -o "${dest}/${name}.tar.gz" "${base}/${name}.tar.gz"
-  curl -fsSL --retry 3 -o "${dest}/checksums.txt" "${base}/gh_${GH_CLI_VERSION}_checksums.txt"
+  curl "${CURL_OPTS[@]}" -o "${dest}/${name}.tar.gz" "${base}/${name}.tar.gz"
+  curl "${CURL_OPTS[@]}" -o "${dest}/checksums.txt" "${base}/gh_${GH_CLI_VERSION}_checksums.txt"
   (cd "$dest" && grep " ${name}.tar.gz\$" checksums.txt | sha256sum -c -) \
     || { echo "::error::Setup-Gh: checksum mismatch for ${name}.tar.gz"; exit 1; }
   tar -xzf "${dest}/${name}.tar.gz" -C "$dest"
