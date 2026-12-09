@@ -20,18 +20,24 @@ runs:
       run: bash "${{ github.action_path }}/../Setup-Gh/ensure-gh.sh"
     - name: Add Deployment
       uses: nick-fields/retry@v4
+      # Inputs reach the shell as environment variables, never pasted into its source,
+      # so a "$", quote or backtick in a value is passed through as written.
+      env:
+        IN_REPO: ${{ inputs.repo }}
+        IN_RELEASE_TAG: ${{ inputs.release_tag }}
+        IN_RC_TAG: ${{ inputs.rc_tag }}
       with:
         timeout_minutes: 10
         max_attempts: 3
         shell: bash
         command: |
-            gh api "repos/${{ inputs.repo }}/deployments" \
+            # jq builds the payload, so a quote in a tag cannot break the JSON.
+            payload=$(jq -n --arg release_tag "$IN_RELEASE_TAG" --arg rc_tag "$IN_RC_TAG" \
+              '{release_tag: $release_tag, rc_tag: $rc_tag}')
+            gh api "repos/$IN_REPO/deployments" \
             -H "Accept: application/vnd.github+json" \
-            -f "ref=${{ inputs.release_tag }}" \
-            -f 'payload={ 
-              "release_tag": "${{ inputs.release_tag }}", 
-              "rc_tag": "${{ inputs.rc_tag }}"
-            }' \
+            -f "ref=$IN_RELEASE_TAG" \
+            -f "payload=$payload" \
             -f "environment=release" \
             -f "description=Annother way to give info" \
             -F "auto_merge=false" \

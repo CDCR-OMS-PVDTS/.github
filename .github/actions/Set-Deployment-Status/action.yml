@@ -39,22 +39,29 @@ runs:
     - name: Add Status
       id: add-status
       uses: nick-fields/retry@v4
+      # Inputs reach the shell as environment variables, never pasted into its source,
+      # so a "$", quote or backtick in a value is passed through as written.
+      env:
+        IN_REPO: ${{ inputs.repo }}
+        IN_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        IN_STATE: ${{ inputs.state }}
+        IN_DESCRIPTION: ${{ inputs.description }}
       with:
         timeout_minutes: 10
         max_attempts: 3
         shell: bash
         command: |
-          echo "repo: ${{ inputs.repo }}"
-          echo "deployment_id: ${{ inputs.deployment_id }}"
-          echo "state: ${{ inputs.state }}"
-          echo "description: ${{ inputs.description }}"
-          echo "url: repos/${{ inputs.repo }}/deployments/${{ inputs.deployment_id }}/statuses"
+          echo "repo: $IN_REPO"
+          echo "deployment_id: $IN_DEPLOYMENT_ID"
+          echo "state: $IN_STATE"
+          echo "description: $IN_DESCRIPTION"
+          echo "url: repos/$IN_REPO/deployments/$IN_DEPLOYMENT_ID/statuses"
 
           status=$(
-          gh api "repos/${{ inputs.repo }}/deployments/${{ inputs.deployment_id }}/statuses" \
+          gh api "repos/$IN_REPO/deployments/$IN_DEPLOYMENT_ID/statuses" \
           -H "Accept: application/vnd.github+json" \
-          -f "state=${{ inputs.state }}" \
-          -f "description=${{ inputs.description }}" \
+          -f "state=$IN_STATE" \
+          -f "description=$IN_DESCRIPTION" \
           | jq -c '.' \
           )
           
